@@ -1,0 +1,77 @@
+// Channel 15 BI - DAX measures
+// Import googleplaystore_cleaned_for_powerbi.csv as table "Apps"
+// Import googleplaystore_reviews_cleaned_for_powerbi.csv as table "Reviews"
+// Relationship: Apps[App] 1 -> * Reviews[App]
+// Sort: Installs_Bin by Installs_Bin_Sort, Size_Bin by Size_Bin_Sort,
+//       Price_Bin by Price_Bin_Sort, Rating_Band by Rating_Band_Sort
+
+Total Apps = COUNTROWS ( Apps )
+Rated Apps = COUNT ( Apps[Rating] )
+Avg Rating = AVERAGE ( Apps[Rating] )
+Median Rating = MEDIAN ( Apps[Rating] )
+Total Installs = SUM ( Apps[Installs] )
+Total Reviews = SUM ( Apps[Reviews] )
+Avg Reviews = AVERAGE ( Apps[Reviews] )
+Median Reviews = MEDIAN ( Apps[Reviews] )
+Free Apps = CALCULATE ( [Total Apps], Apps[Type] = "Free" )
+Paid Apps = CALCULATE ( [Total Apps], Apps[Type] = "Paid" )
+Free % = DIVIDE ( [Free Apps], [Total Apps] )
+High Rated Apps = CALCULATE ( [Total Apps], Apps[Rating] >= 4 )
+High Rated % = DIVIDE ( [High Rated Apps], [Rated Apps] )
+Avg Size MB = AVERAGE ( Apps[Size_MB] )
+Median Size MB = MEDIAN ( Apps[Size_MB] )
+Avg Price Paid = CALCULATE ( AVERAGE ( Apps[Price_USD] ), Apps[Type] = "Paid" )
+Median Price Paid = CALCULATE ( MEDIAN ( Apps[Price_USD] ), Apps[Type] = "Paid" )
+Apps 1M+ Installs = CALCULATE ( [Total Apps], Apps[Installs] > 1000000 )
+Updated 2018 = CALCULATE ( [Total Apps], Apps[Update_Year] = 2018 )
+Updated 2018 % = DIVIDE ( [Updated 2018], [Total Apps] )
+Avg Days Since Update = AVERAGE ( Apps[Days_Since_Update] )
+Categories = DISTINCTCOUNT ( Apps[Category] )
+
+// Pearson correlation helper pattern (Installs vs Rating shown; swap columns for others)
+Corr Installs Rating =
+VAR t = FILTER ( Apps, NOT ISBLANK ( Apps[Rating] ) )
+VAR mx = AVERAGEX ( t, Apps[Installs] )
+VAR my = AVERAGEX ( t, Apps[Rating] )
+RETURN
+    DIVIDE (
+        SUMX ( t, ( Apps[Installs] - mx ) * ( Apps[Rating] - my ) ),
+        SQRT (
+            SUMX ( t, ( Apps[Installs] - mx ) ^ 2 )
+                * SUMX ( t, ( Apps[Rating] - my ) ^ 2 )
+        )
+    )
+
+Corr Size Installs =
+VAR t = FILTER ( Apps, NOT ISBLANK ( Apps[Size_MB] ) )
+VAR mx = AVERAGEX ( t, Apps[Size_MB] )
+VAR my = AVERAGEX ( t, Apps[Installs] )
+RETURN
+    DIVIDE (
+        SUMX ( t, ( Apps[Size_MB] - mx ) * ( Apps[Installs] - my ) ),
+        SQRT (
+            SUMX ( t, ( Apps[Size_MB] - mx ) ^ 2 )
+                * SUMX ( t, ( Apps[Installs] - my ) ^ 2 )
+        )
+    )
+
+Corr Price Rating Paid =
+VAR t = FILTER ( Apps, Apps[Type] = "Paid" && NOT ISBLANK ( Apps[Rating] ) )
+VAR mx = AVERAGEX ( t, Apps[Price_USD] )
+VAR my = AVERAGEX ( t, Apps[Rating] )
+RETURN
+    DIVIDE (
+        SUMX ( t, ( Apps[Price_USD] - mx ) * ( Apps[Rating] - my ) ),
+        SQRT (
+            SUMX ( t, ( Apps[Price_USD] - mx ) ^ 2 )
+                * SUMX ( t, ( Apps[Rating] - my ) ^ 2 )
+        )
+    )
+
+// Sentiment (Reviews table)
+Reviews Analysed = COUNTROWS ( Reviews )
+Positive Reviews = CALCULATE ( [Reviews Analysed], Reviews[Sentiment] = "Positive" )
+Negative Reviews = CALCULATE ( [Reviews Analysed], Reviews[Sentiment] = "Negative" )
+Positive % = DIVIDE ( [Positive Reviews], [Reviews Analysed] )
+Negative % = DIVIDE ( [Negative Reviews], [Reviews Analysed] )
+Avg Polarity = AVERAGE ( Reviews[Sentiment_Polarity] )
